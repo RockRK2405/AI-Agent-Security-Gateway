@@ -21,7 +21,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from core.config import GatewayConfig, load_config
 from core.identity import AgentAuthenticator
 from core.pipeline import Gateway
-from core.policy import OPAPolicyEngine
+from core.policy import OPAPolicyEngine, PolicyEngine
 from core.repository import Repository
 from gateway.proxy import GatewayProxy, Identity, Upstreams
 
@@ -76,11 +76,19 @@ def http_identity_resolver(auth: AgentAuthenticator) -> Any:
     return resolve
 
 
-def build_app(config: GatewayConfig, db_path: str, allowed_hosts: list[str]) -> Starlette:
+def build_app(
+    config: GatewayConfig,
+    db_path: str,
+    allowed_hosts: list[str],
+    targets: dict[str, Any] | None = None,
+    policy: PolicyEngine | None = None,
+) -> Starlette:
+    """`targets`/`policy` override the configured upstream URLs and OPA (used by tests)."""
     repo = Repository(db_path)
-    gateway = Gateway(config, repo, OPAPolicyEngine(config.opa_url, config.opa_timeout_s))
+    engine = policy or OPAPolicyEngine(config.opa_url, config.opa_timeout_s)
+    gateway = Gateway(config, repo, engine)
     auth = AgentAuthenticator(config.agents)
-    upstreams = Upstreams(dict(config.servers))
+    upstreams = Upstreams(targets if targets is not None else dict(config.servers))
     proxy = GatewayProxy(gateway, upstreams, http_identity_resolver(auth))
     security = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,

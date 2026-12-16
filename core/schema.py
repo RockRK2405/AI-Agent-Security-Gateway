@@ -24,10 +24,13 @@ def validate_args(args: dict[str, Any], schema: dict[str, Any] | None) -> list[s
     if extra:
         errors.append(f"unexpected argument(s): {', '.join(extra)}")
     try:
+        Draft202012Validator.check_schema(schema)
         validator = Draft202012Validator(schema)
         for err in validator.iter_errors(args):
             where = "/".join(str(p) for p in err.absolute_path) or "(root)"
             errors.append(f"{where}: violates '{err.validator}'")
     except SchemaError:
         errors.append("pinned schema is invalid")
+    except Exception:  # a validator crash must never let a call through
+        errors.append("schema validation failed")
     return errors
