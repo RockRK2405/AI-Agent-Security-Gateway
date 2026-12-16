@@ -43,11 +43,18 @@ ignore = ["S101"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S108", "S603", "S607"]
+# bench/ runs fixed docker and git commands (no user input in the argument list).
+"bench/**" = ["S603", "S607"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# AgentDojo ships without type hints; our pipeline elements must subclass its base class.
+module = ["bench.*"]
+disallow_subclassing_any = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

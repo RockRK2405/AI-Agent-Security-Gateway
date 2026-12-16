@@ -68,13 +68,6 @@ deny_reasons contains "exfiltration_path" if {
 	count(external_recipients) > 0
 }
 
-# Outbound tool with no recipient we can check (fails closed).
-deny_reasons contains "outbound_without_recipient" if {
-	input.tool.outbound
-	count(input.tool.recipient_args) > 0
-	count(input.facts.recipients) == 0
-}
-
 # Argument rules from the grant, e.g. {"max": {"quantity": 500}} and {"allowed": {...}}.
 deny_reasons contains sprintf("argument_not_allowed:%s", [name]) if {
 	some name, allowed in grant.allowed

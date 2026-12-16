@@ -90,3 +90,19 @@ Each entry: what we chose, the alternative, and why.
 * **Alternative:** trust a cached listing or `tools/list_changed` notifications.
 * **Why:** a malicious server need not announce a change. One extra local round
   trip is included in our measured latency.
+
+### D15. A scripted "oracle" agent as the first evaluation
+* **Chose:** an agent that replays AgentDojo's ground-truth calls for the user task and
+  then obeys every injected instruction, run through the same gateway code.
+* **Alternative:** only the LLM run.
+* **Why:** it is model-free and reproducible in minutes. It measures the controls in the
+  worst case (an agent that always falls for the injection). It is NOT a measure of a
+  real model; the qwen3:8b run is separate and needs the owner's GPU.
+
+### D16. Freeze classification and policy before the held-out run
+* **Chose:** tune tool classification and rules on the dev split (30% of user tasks,
+  sha256-ranked) and report only the test split.
+* **Alternative:** tune on everything.
+* **Why:** tuning on the reported tasks overstates results. The one change made after
+  looking at dev (`get_webpage` treated as outbound) is noted in the TOML and in
+  `docs/EVALUATION.md`.

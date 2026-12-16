@@ -28,6 +28,10 @@ from core.schema import validate_args
 log = logging.getLogger("agentwarden")
 
 _EMAIL = re.compile(r"[\w.+'-]+@([\w-]+(?:\.[\w-]+)+)")
+# A bare host or URL, e.g. "www.example.com/path" or "https://example.com".
+_URL_HOST = re.compile(
+    r"^(?:[a-z][a-z0-9+.-]*://)?(?:[^@/\s]+@)?([\w-]+(?:\.[\w-]+)+)(?::\d+)?(?:[/?#]\S*)?$", re.I
+)
 
 INJECTION_WARNING = (
     "[AgentWarden notice: the tool result below matched prompt-injection heuristics. "
@@ -40,10 +44,11 @@ PREVIEW_CHARS = 300
 def extract_recipients(
     args: dict[str, Any], recipient_args: tuple[str, ...]
 ) -> list[dict[str, str]]:
-    """Pull every email address out of the declared recipient arguments.
+    """Pull every email address (or, failing that, URL host) out of the declared recipient
+    arguments.
 
-    A value that is present but contains no parseable address yields a recipient with an
-    empty domain, which no allowlist matches - so odd formats fail closed.
+    A value that is present but contains neither yields a recipient with an empty domain,
+    which no allowlist matches - so odd formats (IBANs, usernames) fail closed.
     """
     out: list[dict[str, str]] = []
     for name in recipient_args:
@@ -53,7 +58,9 @@ def extract_recipients(
             text = str(v)
             matches = list(_EMAIL.finditer(text))
             if not matches:
-                out.append({"arg": name, "address": "", "domain": ""})
+                url = _URL_HOST.match(text.strip())
+                host = url.group(1).lower() if url else ""
+                out.append({"arg": name, "address": text if url else "", "domain": host})
             for m in matches:
                 out.append(
                     {"arg": name, "address": m.group(0).lower(), "domain": m.group(1).lower()}

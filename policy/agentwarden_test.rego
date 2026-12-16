@@ -110,10 +110,11 @@ test_unparseable_recipient_not_allowlisted if {
 	action(inp) == "require_approval"
 }
 
-test_outbound_without_recipient_denied if {
-	inp := call("demo-agent", send_email, {"to": []}, no_facts, [])
-	action(inp) == "deny"
-	"outbound_without_recipient" in reasons(inp)
+# A recipient argument that is present but unparseable must not count as allowlisted
+# (covered above); an outbound call that adds nobody is judged on taint/risk alone.
+test_outbound_with_no_new_recipients_follows_taint if {
+	action(call("demo-agent", send_email, {"to": []}, no_facts, [])) == "allow"
+	action(call("demo-agent", send_email, {"to": []}, no_facts, ["untrusted"])) == "require_approval"
 }
 
 # ---- taint ----------------------------------------------------------------------------
