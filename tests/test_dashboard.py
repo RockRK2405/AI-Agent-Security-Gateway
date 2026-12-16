@@ -54,7 +54,11 @@ def login(client: TestClient) -> str:
 def test_password_hashing() -> None:
     h = hash_password("pw")
     assert verify_password("pw", h) and not verify_password("pw2", h)
-    assert not verify_password("pw", "garbage") and not verify_password("pw", "md5$x$y$z$a$b")
+    assert not verify_password("pw", "garbage") and not verify_password("pw", "md5:x:y:z:a:b")
+
+
+def test_hash_survives_env_file_quoting() -> None:
+    assert "$" not in hash_password("pw")
 
 
 def test_pages_require_login(setup: tuple[TestClient, Repository]) -> None:

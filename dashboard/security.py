@@ -16,12 +16,13 @@ def hash_password(password: str) -> str:
     digest = hashlib.scrypt(
         password.encode(), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=32
     )
-    return f"scrypt${_SCRYPT_N}${_SCRYPT_R}${_SCRYPT_P}${salt.hex()}${digest.hex()}"
+    # ':' separators (not '$') so shells and docker compose env files do not expand it.
+    return f"scrypt:{_SCRYPT_N}:{_SCRYPT_R}:{_SCRYPT_P}:{salt.hex()}:{digest.hex()}"
 
 
 def verify_password(password: str, encoded: str) -> bool:
     try:
-        scheme, n, r, p, salt_hex, digest_hex = encoded.split("$")
+        scheme, n, r, p, salt_hex, digest_hex = encoded.split(":")
         if scheme != "scrypt":
             return False
         digest = hashlib.scrypt(

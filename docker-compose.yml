@@ -1,0 +1,76 @@
+# AgentWarden: gateway, OPA, three fake MCP servers and the dashboard.
+# Nothing here contacts an external service. Ollama (optional) runs on the host.
+x-app: &app
+  build: .
+  image: agentwarden:dev
+  env_file: .env
+  volumes:
+    - aw-data:/data
+  restart: unless-stopped
+
+services:
+  opa:
+    image: openpolicyagent/opa:1.23.2
+    command: ["run", "--server", "--addr", "0.0.0.0:8181", "/policy"]
+    volumes:
+      - ./policy:/policy:ro
+    healthcheck:
+      test: ["CMD", "/opa", "eval", "--fail", "1"]
+      interval: 5s
+      retries: 10
+
+  mock-email:
+    <<: *app
+    command: ["python", "-m", "mock_servers.servers", "email", "--host", "0.0.0.0", "--port", "9001"]
+    environment:
+      MOCK_OUTBOX_PATH: /data/outbox.jsonl
+      MOCK_EMAIL_POISONED: ${MOCK_EMAIL_POISONED:-0}
+  mock-files:
+    <<: *app
+    command: ["python", "-m", "mock_servers.servers", "files", "--host", "0.0.0.0", "--port", "9002"]
+  mock-sales:
+    <<: *app
+    command: ["python", "-m", "mock_servers.servers", "sales", "--host", "0.0.0.0", "--port", "9003"]
+
+  gateway:
+    <<: *app
+    command: ["sh", "scripts/gateway-entrypoint.sh"]
+    depends_on: [opa, mock-email, mock-files, mock-sales]
+    environment:
+      AGENTWARDEN_DB: /data/agentwarden.db
+      OPA_URL: http://opa:8181
+      UPSTREAM_EMAIL_URL: http://mock-email:9001/mcp
+      UPSTREAM_FILES_URL: http://mock-files:9002/mcp
+      UPSTREAM_SALES_URL: http://mock-sales:9003/mcp
+      GATEWAY_HOST: 0.0.0.0
+      GATEWAY_ALLOWED_HOSTS: gateway:*,localhost:*,127.0.0.1:*
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  dashboard:
+    <<: *app
+    command: ["python", "-m", "dashboard.app", "serve", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      AGENTWARDEN_DB: /data/agentwarden.db
+      RESULTS_DIR: /app/results
+    volumes:
+      - aw-data:/data
+      - ./results:/app/results:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # Run on demand: docker compose run --rm agent --mode scripted --target gateway
+  agent:
+    <<: *app
+    restart: "no"
+    profiles: ["demo"]
+    entrypoint: ["python", "-m", "agent.run"]
+    environment:
+      GATEWAY_URL: http://gateway:8000/mcp
+      DIRECT_URLS: http://mock-email:9001/mcp,http://mock-files:9002/mcp,http://mock-sales:9003/mcp
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  aw-data:
