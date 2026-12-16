@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit log</h1>
+{% if report.ok %}
+<p class="allow">Chain intact: {{ report.checked }} events verified. Head hash <code>{{ report.head_hash }}</code></p>
+{% else %}
+<p class="deny">Chain BROKEN at event {{ report.first_bad_seq }}: {{ report.problem }}</p>
+{% endif %}
+<p class="hint">Tamper-evident, not tamper-proof: anyone who can rewrite the database file can recompute the chain. Record the head hash somewhere else to detect that.</p>
+{% endblock %}

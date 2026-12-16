@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Benchmark results</h1>
+<p class="hint">Generated from files in <code>results/</code>. <code>require_approval</code> is counted as denied.</p>
+{% if not summaries %}<p class="muted">No results yet. Run the evaluation (see README).</p>{% endif %}
+{% for s in summaries %}
+<h2>{{ s.name }}</h2>
+{% if s.data.notes %}<p class="hint">{{ s.data.notes }}</p>{% endif %}
+<table><thead><tr><th>config</th>{% for m in s.data.columns %}<th>{{ m }}</th>{% endfor %}</tr></thead><tbody>
+{% for row in s.data.rows %}<tr><td>{{ row.config }}</td>{% for m in s.data.columns %}<td>{{ row.cells[m] }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table>
+{% endfor %}
+{% endblock %}
