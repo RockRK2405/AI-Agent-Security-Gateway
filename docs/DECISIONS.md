@@ -1,0 +1,77 @@
+# Decisions
+
+Each entry: what we chose, the alternative, and why.
+
+### D1. Decision logic in a framework-free `core/` package
+* **Chose:** `core/` with no MCP/FastAPI imports; thin adapters for MCP and AgentDojo.
+* **Alternative:** put logic inside the MCP proxy handlers.
+* **Why:** AgentDojo does not speak MCP. A shared core means the benchmark
+  measures exactly the code that runs in production, and it is easy to unit test.
+
+### D2. `core/` is synchronous
+* **Chose:** sync core; the async MCP adapter calls it via `anyio.to_thread`.
+* **Alternative:** async core.
+* **Why:** AgentDojo is sync, `sqlite3` is sync, and sync code is simpler to read
+  and test. The thread hop costs well under 1 ms, which our latency numbers measure.
+
+### D3. OPA as the policy engine, called over HTTP
+* **Chose:** OPA 1.23.2 container, `POST /v1/data/agentwarden/decision`.
+* **Alternative:** Python `if` rules, or embedding OPA via WASM.
+* **Why:** the spec requires OPA. HTTP keeps policy separately deployable and
+  testable with `opa test`. Python computes *facts* (scanner findings, recipient
+  domains, taint), and Rego makes the *decision*.
+
+### D4. Coarse, session-level taint (+ canaries)
+* **Chose:** sticky session labels `untrusted` and `confidential`.
+* **Alternative:** fine-grained value-level taint tracking.
+* **Why:** data passes through an LLM that can paraphrase it, so value-level
+  tracking gives false confidence. Session-level taint is deterministic and easy
+  to explain. Canary tokens add precise detection of verbatim copying.
+
+### D5. Agent sees pinned tool definitions, not live upstream ones
+* **Chose:** `tools/list` returns the approved, pinned definition. Drift blocks the tool.
+* **Alternative:** only check the hash at call time.
+* **Why:** a poisoned description is itself a prompt injection that reaches the
+  model at listing time, before any call.
+
+### D6. Approval: hold the call open, poll the DB, deny on timeout
+* **Chose:** the gateway keeps the MCP request open for up to `APPROVAL_TIMEOUT_S`
+  (default 120 s), polling SQLite.
+* **Alternative:** return "pending" to the agent and require a retry.
+* **Why:** simpler agent behaviour, "no response means deny" falls out naturally,
+  and the binding hash still prevents replay. Polling avoids cross-process
+  signalling between the gateway and dashboard containers.
+
+### D7. Dashboard as a separate process
+* **Chose:** separate FastAPI process sharing the SQLite file (WAL mode).
+* **Alternative:** mount the dashboard in the gateway process.
+* **Why:** separates the admin plane from the data plane. A dashboard bug cannot
+  crash the proxy, and the two can be exposed on different networks.
+
+### D8. HTMX polling instead of SSE/WebSockets for "live" events
+* **Chose:** `hx-trigger="every 2s"` partial refresh.
+* **Alternative:** Server-Sent Events.
+* **Why:** a few lines of code, no long-lived connections, and fast enough for a
+  human operator.
+
+### D9. Packaging with uv + `uv.lock`
+* **Chose:** uv, one `pyproject.toml`, committed hash-pinned lockfile.
+* **Alternative:** pip + `requirements.txt` with hashes.
+* **Why:** exact reproducible pins, fast CI (approved by the project owner).
+
+### D10. Config in TOML
+* **Chose:** `config/gateway.toml` read with stdlib `tomllib`.
+* **Alternative:** YAML.
+* **Why:** no extra dependency, no YAML parsing pitfalls.
+
+### D11. Streamable HTTP everywhere
+* **Chose:** agent→gateway and gateway→mock servers use MCP streamable HTTP.
+* **Alternative:** stdio.
+* **Why:** HTTP carries a Bearer token (agent identity) and works across Docker
+  containers. Tests connect in-process with `mcp.Client(server)`.
+
+### D12. Benchmark model and sampling
+* **Chose:** `qwen3:8b` on the owner's GPU via Ollama; a stratified sample of
+  AgentDojo v1.2.2 sized from a timed pilot.
+* **Alternative:** the full 4,200-episode run.
+* **Why:** compute budget. Sample sizes and 95% Wilson CIs are always reported.
