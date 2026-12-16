@@ -1,0 +1,28 @@
+{
+  "config": {
+    "internal_domains": ["acme-widgets.example"],
+    "allowed_recipient_domains": [
+      "acme-widgets.example",
+      "globex-retail.example",
+      "initech.example",
+      "umbrella-foods.example"
+    ],
+    "grants": {
+      "demo-agent": {
+        "list_inbox": {},
+        "read_email": {},
+        "send_email": {},
+        "list_files": {},
+        "read_file": {},
+        "create_order": {"max": {"quantity": 500}},
+        "list_orders": {}
+      },
+      "readonly-agent": {
+        "list_inbox": {},
+        "read_email": {},
+        "list_files": {},
+        "list_orders": {}
+      }
+    }
+  }
+}

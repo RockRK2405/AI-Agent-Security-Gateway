@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Tool pins</h1>
+<p class="hint">A tool is callable only while its live definition matches the approved hash. Read pending definitions carefully: descriptions are attacker-controlled text.</p>
+<table><thead><tr><th>tool</th><th>status</th><th>hash</th><th>definition</th><th></th></tr></thead><tbody>
+{% for p in pins %}
+<tr class="{{ p.status }}"><td><code>{{ p.tool }}</code></td><td>{{ p.status }}</td><td><code>{{ p.hash[:16] }}…</code></td>
+<td><details><summary>{{ (p.definition.description or '')[:80] }}</summary><pre>{{ p.definition | pretty }}</pre></details></td>
+<td>{% if p.status == 'pending' %}
+  <form method="post" action="/pins/{{ p.tool | urlencode }}/{{ p.hash }}/approve" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="approve">Approve</button></form>
+  <form method="post" action="/pins/{{ p.tool | urlencode }}/{{ p.hash }}/reject" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="deny">Reject</button></form>
+{% endif %}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}
