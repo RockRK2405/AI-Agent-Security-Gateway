@@ -75,3 +75,18 @@ Each entry: what we chose, the alternative, and why.
   AgentDojo v1.2.2 sized from a timed pilot.
 * **Alternative:** the full 4,200-episode run.
 * **Why:** compute budget. Sample sizes and 95% Wilson CIs are always reported.
+
+### D13. Gateway sessions come from a host-set header, not from MCP
+* **Chose:** the agent host sends `X-AgentWarden-Session: <id>` with every request.
+  Taint state is keyed by (authenticated agent, session id). Requests without it are refused.
+* **Alternative:** the MCP `Mcp-Session-Id`.
+* **Why:** protocol 2026-07-28 (SDK 2.3.0) removed protocol sessions: each request
+  is a self-contained POST. The *host* (not the model) owns the session id, so
+  injected text cannot change it. Residual risk: a compromised host can start a fresh
+  session to shed taint (recorded in the threat model).
+
+### D14. Re-list upstream tools on every call
+* **Chose:** `list_tools(cache_mode="bypass")` on the owning server before every call.
+* **Alternative:** trust a cached listing or `tools/list_changed` notifications.
+* **Why:** a malicious server need not announce a change. One extra local round
+  trip is included in our measured latency.

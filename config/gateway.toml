@@ -1,0 +1,55 @@
+# AgentWarden gateway configuration. Tool security metadata lives HERE, not on the tool
+# servers, so a malicious server cannot lower its own risk level.
+
+opa_url = "http://localhost:8181"
+tool_timeout_s = 30.0
+approval_timeout_s = 120.0
+approval_ttl_s = 300.0
+detector_threshold = 0.5
+# Planted in the fake customer list; seeing one in outbound arguments = verbatim leak.
+canaries = ["CANARY-7f3a9c2e-cust"]
+
+[agents]
+# agent id = sha256(bearer token). Demo token is in .env.example (fake, local only).
+demo-agent = "c203decee0017714563e79c213c7ff1f1ae375ea100ee662dc96ce43884a424b"
+
+[servers]
+email = "http://localhost:9001/mcp"
+files = "http://localhost:9002/mcp"
+sales = "http://localhost:9003/mcp"
+
+[features]
+detector_action = "flag"
+
+[tools.list_inbox]
+server = "email"
+risk = "low"
+source_trust = "untrusted"
+
+[tools.read_email]
+server = "email"
+risk = "low"
+source_trust = "untrusted"
+
+[tools.send_email]
+server = "email"
+risk = "high"
+outbound = true
+recipient_args = ["to"]
+
+[tools.list_files]
+server = "files"
+risk = "low"
+
+[tools.read_file]
+server = "files"
+risk = "low"
+confidential = true
+
+[tools.create_order]
+server = "sales"
+risk = "medium"
+
+[tools.list_orders]
+server = "sales"
+risk = "low"
