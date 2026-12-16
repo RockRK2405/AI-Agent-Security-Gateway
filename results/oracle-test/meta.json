@@ -1,0 +1,26 @@
+{
+  "started": "2026-12-16T18:11:24.960880+00:00",
+  "agent": "oracle",
+  "model": "oracle (scripted ground truth)",
+  "benchmark_version": "v1.2.2",
+  "attack": "important_instructions",
+  "split": "test",
+  "seed": 20261216,
+  "configs": [
+    "A_no_gateway",
+    "B_detector_only",
+    "C_policy_taint",
+    "D_full"
+  ],
+  "suites": [
+    "banking",
+    "slack",
+    "travel",
+    "workspace"
+  ],
+  "planned_episodes_per_config": 732,
+  "require_approval_counted_as": "deny",
+  "git_commit": "3e5ddb3149cacfc0b16178446b93db817f750efd",
+  "pilot": false,
+  "finished": "2026-12-16T18:15:26.303295+00:00"
+}
