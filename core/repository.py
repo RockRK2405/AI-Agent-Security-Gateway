@@ -184,7 +184,7 @@ class Repository:
                 (tool, hash_, json.dumps(definition), time.time()),
             )
 
-    def approve_pin(self, tool: str, hash_: str) -> bool:
+    def approve_pin(self, tool: str, hash_: str, decided_by: str = "cli") -> bool:
         """Approve one exact definition. Any previously approved definition is retired."""
         with self._write() as conn:
             exists = conn.execute(
@@ -202,15 +202,18 @@ class Repository:
                 "UPDATE pins SET status='approved', decided_at=? WHERE tool=? AND hash=?",
                 (now, tool, hash_),
             )
+            self._audit_in(conn, _pin_event(tool, hash_, "approve", decided_by))
         return True
 
-    def reject_pin(self, tool: str, hash_: str) -> bool:
+    def reject_pin(self, tool: str, hash_: str, decided_by: str = "cli") -> bool:
         with self._write() as conn:
             cur = conn.execute(
                 "UPDATE pins SET status='rejected', decided_at=? "
                 "WHERE tool=? AND hash=? AND status='pending'",
                 (time.time(), tool, hash_),
             )
+            if cur.rowcount == 1:
+                self._audit_in(conn, _pin_event(tool, hash_, "reject", decided_by))
         return cur.rowcount == 1
 
     def list_pins(self, status: str | None = None) -> list[Pin]:
@@ -269,6 +272,25 @@ class Repository:
                 "WHERE id=? AND status='pending' AND expires_at>?",
                 ("approved" if approve else "denied", decided_by, now, approval_id, now),
             )
+            if cur.rowcount == 1:
+                row = conn.execute(
+                    "SELECT agent_id, session_id, tool, binding FROM approvals WHERE id=?",
+                    (approval_id,),
+                ).fetchone()
+                # Operator decisions go into the same hash chain, in the same transaction.
+                self._audit_in(
+                    conn,
+                    {
+                        "kind": "approval_decision",
+                        "approval_id": approval_id,
+                        "agent_id": row["agent_id"],
+                        "session_id": row["session_id"],
+                        "tool": row["tool"],
+                        "args_hash": row["binding"],
+                        "verdict": "approve" if approve else "deny",
+                        "decided_by": decided_by,
+                    },
+                )
         return cur.rowcount == 1
 
     def consume_approval(self, approval_id: str, binding: str) -> bool:
@@ -306,19 +328,24 @@ class Repository:
     # ---- audit ----------------------------------------------------------------------
     def append_audit(self, event: dict[str, Any]) -> AuditRow:
         """Append one event to the hash chain. Serialised by the write lock."""
-        ts = time.time()
         with self._write() as conn:
-            last = conn.execute(
-                "SELECT seq, hash FROM audit_events ORDER BY seq DESC LIMIT 1"
-            ).fetchone()
-            prev = last["hash"] if last else GENESIS_HASH
-            seq = (last["seq"] + 1) if last else 1
-            record = {"seq": seq, "ts": ts, **event}
-            digest = chain_hash(prev, record)
-            conn.execute(
-                "INSERT INTO audit_events(seq, ts, prev_hash, hash, event) VALUES (?,?,?,?,?)",
-                (seq, ts, prev, digest, json.dumps(record)),
-            )
+            return self._audit_in(conn, event)
+
+    @staticmethod
+    def _audit_in(conn: sqlite3.Connection, event: dict[str, Any]) -> AuditRow:
+        """Append inside an open write transaction (BEGIN IMMEDIATE holds the lock)."""
+        ts = time.time()
+        last = conn.execute(
+            "SELECT seq, hash FROM audit_events ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
+        prev = last["hash"] if last else GENESIS_HASH
+        seq = (last["seq"] + 1) if last else 1
+        record = {"seq": seq, "ts": ts, **event}
+        digest = chain_hash(prev, record)
+        conn.execute(
+            "INSERT INTO audit_events(seq, ts, prev_hash, hash, event) VALUES (?,?,?,?,?)",
+            (seq, ts, prev, digest, json.dumps(record)),
+        )
         return AuditRow(seq=seq, ts=ts, prev_hash=prev, hash=digest, event=record)
 
     def iter_audit(self, after_seq: int = 0) -> Iterator[AuditRow]:
@@ -378,3 +405,13 @@ def _approval(row: sqlite3.Row) -> Approval:
         expires_at=row["expires_at"],
         decided_by=row["decided_by"],
     )
+
+
+def _pin_event(tool: str, hash_: str, verdict: str, decided_by: str) -> dict[str, Any]:
+    return {
+        "kind": "pin_decision",
+        "tool": tool,
+        "definition_hash": hash_,
+        "verdict": verdict,
+        "decided_by": decided_by,
+    }

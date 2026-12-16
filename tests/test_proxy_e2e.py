@@ -62,9 +62,12 @@ async def test_every_call_is_audited_and_chain_verifies(tmp_path: Path) -> None:
     async with make_stack(tmp_path) as s:
         await s.client.call_tool("list_inbox", {})
         await s.client.call_tool("delete_everything", {})
-        rows = list(s.repo.iter_audit())
+        all_rows = list(s.repo.iter_audit())
+    # Setup approved the pins: those operator decisions are in the chain first.
+    assert {r.event["kind"] for r in all_rows[:1]} == {"pin_decision"}
+    rows = [r for r in all_rows if r.event["kind"] != "pin_decision"]
     kinds = [r.event["kind"] for r in rows]
     assert kinds == ["decision", "result", "decision"]
     assert rows[0].event["decision"]["action"] == "allow"
     assert rows[2].event["decision"]["action"] == "deny"
-    assert verify_chain(rows).ok
+    assert verify_chain(all_rows).ok

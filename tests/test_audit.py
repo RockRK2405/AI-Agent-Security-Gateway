@@ -89,3 +89,60 @@ def test_cli_verify_exit_codes(repo: Repository, capsys: pytest.CaptureFixture[s
     assert "OK: 5 events" in capsys.readouterr().out
     _drop_triggers(repo).execute("DELETE FROM audit_events WHERE seq=1")
     assert cli(["--db", repo.path, "audit", "verify"]) == 1
+
+
+# ---- operator decisions are part of the chain (non-repudiation) -------------------------
+def _operator_events(repo: Repository) -> list[dict[str, object]]:
+    return [
+        r.event
+        for r in repo.iter_audit()
+        if r.event["kind"] in ("approval_decision", "pin_decision")
+    ]
+
+
+def _approval(repo: Repository, ttl_s: float = 60) -> str:
+    return repo.create_approval(
+        binding="b" * 64,
+        agent_id="demo-agent",
+        session_id="s1",
+        tool="send_email",
+        args_redacted={"to": ["x@example.com"]},
+        reasons=["recipient_not_allowlisted"],
+        ttl_s=ttl_s,
+    )
+
+
+def test_approval_decision_is_audited_with_who_and_what(repo: Repository) -> None:
+    approval_id = _approval(repo)
+    assert repo.decide_approval(approval_id, True, decided_by="admin")
+    [event] = _operator_events(repo)
+    assert event["approval_id"] == approval_id
+    assert event["verdict"] == "approve"
+    assert event["decided_by"] == "admin"
+    assert event["tool"] == "send_email"
+    assert verify_chain(repo.iter_audit()).ok
+
+
+def test_rejected_decision_attempts_leave_no_audit_claim(repo: Repository) -> None:
+    """A second decision, or one on an expired approval, must not log a fake verdict."""
+    approval_id = _approval(repo)
+    assert repo.decide_approval(approval_id, False, decided_by="admin")
+    assert not repo.decide_approval(approval_id, True, decided_by="attacker")
+    expired = _approval(repo, ttl_s=-1)
+    assert not repo.decide_approval(expired, True, decided_by="admin")
+    events = _operator_events(repo)
+    assert [(e["verdict"], e["decided_by"]) for e in events] == [("deny", "admin")]
+
+
+def test_pin_decisions_are_audited(repo: Repository) -> None:
+    repo.record_pending_pin("send_email", "h1", {"name": "send_email"})
+    repo.record_pending_pin("send_email", "h2", {"name": "send_email"})
+    assert repo.approve_pin("send_email", "h1", decided_by="admin")
+    assert repo.reject_pin("send_email", "h2", decided_by="admin")
+    assert not repo.approve_pin("send_email", "unknown-hash", decided_by="admin")
+    events = _operator_events(repo)
+    assert [(e["definition_hash"], e["verdict"]) for e in events] == [
+        ("h1", "approve"),
+        ("h2", "reject"),
+    ]
+    assert verify_chain(repo.iter_audit()).ok

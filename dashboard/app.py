@@ -180,12 +180,12 @@ def create_app(settings: DashboardSettings) -> FastAPI:
 
     @app.post("/pins/{tool}/{digest}/{verdict}")
     async def decide_pin(request: Request, tool: str, digest: str, verdict: str) -> Response:
-        require_user(request)
+        user = require_user(request)
         await require_csrf(request)
         if verdict == "approve":
-            repo.approve_pin(tool, digest)
+            repo.approve_pin(tool, digest, decided_by=user)
         elif verdict == "reject":
-            repo.reject_pin(tool, digest)
+            repo.reject_pin(tool, digest, decided_by=user)
         else:
             raise HTTPException(status_code=404)
         return RedirectResponse("/pins", status_code=303)
