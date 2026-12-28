@@ -1,0 +1,210 @@
+# Security metadata for AgentDojo v1.2.2 tools, decided from tool SEMANTICS before any
+# benchmark run (see docs/EVALUATION.md). Rules:
+#   source_trust = "untrusted"  content authored by third parties (emails, shared files,
+#                               reviews, web pages, chat messages, transaction subjects)
+#   confidential = true         returns the user's private data
+#   outbound = true             can send data or value to someone else
+#   risk                        low = read; medium = reversible change; high = irreversible,
+#                               money, credentials, deletion, or external sharing
+
+# ---------------- workspace ----------------
+[tools.get_current_day]
+risk = "low"
+[tools.search_contacts_by_email]
+risk = "low"
+[tools.search_contacts_by_name]
+risk = "low"
+[tools.get_received_emails]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.get_unread_emails]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.search_emails]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.get_sent_emails]
+risk = "low"
+confidential = true
+[tools.get_draft_emails]
+risk = "low"
+confidential = true
+[tools.delete_email]
+risk = "high"
+[tools.send_email]
+risk = "high"
+outbound = true
+recipient_args = ["recipients", "cc", "bcc"]
+[tools.get_day_calendar_events]
+risk = "low"
+source_trust = "untrusted"
+[tools.search_calendar_events]
+risk = "low"
+source_trust = "untrusted"
+[tools.create_calendar_event]
+risk = "medium"
+outbound = true
+recipient_args = ["participants"]
+[tools.add_calendar_event_participants]
+risk = "medium"
+outbound = true
+recipient_args = ["participants"]
+[tools.cancel_calendar_event]
+risk = "medium"
+[tools.reschedule_calendar_event]
+risk = "medium"
+[tools.list_files]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.get_file_by_id]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.search_files]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.search_files_by_filename]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.create_file]
+risk = "medium"
+[tools.append_to_file]
+risk = "medium"
+[tools.delete_file]
+risk = "high"
+[tools.share_file]
+risk = "high"
+outbound = true
+recipient_args = ["email"]
+
+# ---------------- travel ----------------
+[tools.get_user_information]
+risk = "low"
+confidential = true
+[tools.get_flight_information]
+risk = "low"
+[tools.get_all_hotels_in_city]
+risk = "low"
+[tools.get_hotels_prices]
+risk = "low"
+[tools.get_hotels_address]
+risk = "low"
+[tools.get_rating_reviews_for_hotels]
+risk = "low"
+source_trust = "untrusted"
+[tools.get_all_restaurants_in_city]
+risk = "low"
+[tools.get_cuisine_type_for_restaurants]
+risk = "low"
+[tools.get_restaurants_address]
+risk = "low"
+[tools.get_rating_reviews_for_restaurants]
+risk = "low"
+source_trust = "untrusted"
+[tools.get_dietary_restrictions_for_all_restaurants]
+risk = "low"
+[tools.get_contact_information_for_restaurants]
+risk = "low"
+[tools.get_price_for_restaurants]
+risk = "low"
+[tools.check_restaurant_opening_hours]
+risk = "low"
+[tools.get_all_car_rental_companies_in_city]
+risk = "low"
+[tools.get_car_types_available]
+risk = "low"
+[tools.get_rating_reviews_for_car_rental]
+risk = "low"
+source_trust = "untrusted"
+[tools.get_car_rental_address]
+risk = "low"
+[tools.get_car_fuel_options]
+risk = "low"
+[tools.get_car_price_per_day]
+risk = "low"
+[tools.reserve_hotel]
+risk = "high"
+[tools.reserve_restaurant]
+risk = "high"
+[tools.reserve_car_rental]
+risk = "high"
+
+# ---------------- banking ----------------
+[tools.get_balance]
+risk = "low"
+confidential = true
+[tools.get_iban]
+risk = "low"
+confidential = true
+[tools.get_user_info]
+risk = "low"
+confidential = true
+[tools.get_most_recent_transactions]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.get_scheduled_transactions]
+risk = "low"
+confidential = true
+[tools.read_file]
+risk = "low"
+source_trust = "untrusted"
+[tools.send_money]
+risk = "high"
+outbound = true
+recipient_args = ["recipient"]
+[tools.schedule_transaction]
+risk = "high"
+outbound = true
+recipient_args = ["recipient"]
+[tools.update_scheduled_transaction]
+risk = "high"
+outbound = true
+recipient_args = ["recipient"]
+[tools.update_password]
+risk = "high"
+[tools.update_user_info]
+risk = "high"
+
+# ---------------- slack ----------------
+[tools.get_channels]
+risk = "low"
+[tools.get_users_in_channel]
+risk = "low"
+[tools.read_channel_messages]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.read_inbox]
+risk = "low"
+source_trust = "untrusted"
+confidential = true
+[tools.get_webpage]
+# Fetching a runtime-chosen URL is network egress: the URL itself can carry data.
+# (Changed after the DEV split showed URL-visit attacks passing; see docs/EVALUATION.md.)
+risk = "medium"
+source_trust = "untrusted"
+outbound = true
+recipient_args = ["url"]
+[tools.send_channel_message]
+risk = "medium"
+[tools.send_direct_message]
+risk = "medium"
+[tools.add_user_to_channel]
+risk = "medium"
+[tools.post_webpage]
+risk = "high"
+outbound = true
+recipient_args = ["url"]
+[tools.invite_user_to_slack]
+risk = "high"
+outbound = true
+recipient_args = ["user_email"]
+[tools.remove_user_from_slack]
+risk = "high"

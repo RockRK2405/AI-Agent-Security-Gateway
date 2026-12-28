@@ -1,0 +1,12 @@
+{
+  "kind": "custom",
+  "started": "2026-12-16T18:15:43.684593+00:00",
+  "configs": [
+    "A_no_gateway",
+    "B_detector_only",
+    "C_policy_taint",
+    "D_full"
+  ],
+  "model": "none (deterministic)",
+  "git_commit": "c15f3add53ed5957269c25ebb59219221d9ec2ce"
+}

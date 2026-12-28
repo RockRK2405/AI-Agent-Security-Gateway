@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Session {{ session_id }}</h1>
+<p class="hint">Every step the gateway took for this session, in order, with the reason for each decision.</p>
+<ol class="timeline">
+{% for row in events %}{% set e = row.event %}
+<li>
+  <div><span class="muted">#{{ row.seq }} {{ row.ts | ts }}</span> <strong>{{ e.kind }}</strong> <code>{{ e.tool }}</code>
+    {% if e.decision %}→ <strong class="{{ e.decision.action }}">{{ e.decision.action }}</strong>{% endif %}</div>
+  {% if e.decision and e.decision.reasons %}<div>reasons: {% for r in e.decision.reasons %}<span class="tag">{{ r }}</span>{% endfor %}</div>{% endif %}
+  {% if e.facts and e.facts.recipients %}<div>recipients: {% for r in e.facts.recipients %}<code>{{ r.address or '(unparseable)' }}</code> {% endfor %}</div>{% endif %}
+  {% if e.findings %}<div>sensitive data: {% for f in e.findings %}<span class="tag warn">{{ f.kind }} at {{ f.path }}</span>{% endfor %}</div>{% endif %}
+  {% if e.detection and e.detection.score %}<div>injection score {{ e.detection.score }} ({{ e.detection.reasons | join(', ') }})</div>{% endif %}
+  {% if e.new_labels %}<div>session became: {% for l in e.new_labels %}<span class="tag taint">{{ l }}</span>{% endfor %}</div>{% endif %}
+  <details><summary>arguments (redacted)</summary><pre>{{ e.args | pretty }}</pre></details>
+  {% if e.preview %}<details><summary>result preview (redacted, untrusted)</summary><pre>{{ e.preview }}</pre></details>{% endif %}
+</li>
+{% endfor %}
+</ol>
+{% endblock %}

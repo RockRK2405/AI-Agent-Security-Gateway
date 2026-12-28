@@ -1,0 +1,17 @@
+<table>
+  <thead><tr><th>#</th><th>time</th><th>event</th><th>agent / session</th><th>tool</th><th>outcome</th><th>why</th></tr></thead>
+  <tbody>
+  {% for row in events %}{% set e = row.event %}
+  <tr class="{{ (e.decision.action if e.decision else e.kind) | replace('_', '-') }}">
+    <td>{{ row.seq }}</td><td>{{ row.ts | ts }}</td><td>{{ e.kind }}</td>
+    <td>{{ e.agent_id }} / <a href="/sessions/{{ e.session_id | urlencode }}">{{ e.session_id }}</a></td>
+    <td><code>{{ e.tool }}</code></td>
+    <td>{% if e.decision %}{{ e.decision.action }}{% elif e.withheld %}withheld{% else %}ok{% endif %}</td>
+    <td>{% if e.decision %}{% for r in e.decision.reasons %}<span class="tag">{{ r }}</span>{% endfor %}{% endif %}
+        {% if e.detection and e.detection.flagged %}<span class="tag warn">injection {{ e.detection.score }}: {{ e.detection.reasons | join(', ') }}</span>{% endif %}
+        {% for f in e.findings or [] %}<span class="tag warn">{{ f.kind }}</span>{% endfor %}
+        {% for l in e.new_labels or [] %}<span class="tag taint">+{{ l }}</span>{% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>

@@ -1,0 +1,12 @@
+{% if not approvals %}<p class="muted">No pending approvals.</p>{% endif %}
+{% for a in approvals %}
+<article class="approval">
+  <div><strong>{{ a.agent_id }}</strong> wants to call <code>{{ a.tool }}</code>
+    <span class="muted">session {{ a.session_id }} · expires in {{ (a.expires_at - now) | int }}s</span></div>
+  <div>Why approval is needed: {% for r in a.reasons %}<span class="tag">{{ r }}</span>{% endfor %}</div>
+  <pre>{{ a.args_redacted | pretty }}</pre>
+  <div class="muted">binding {{ a.binding[:16] }}…</div>
+  <button hx-post="/approvals/{{ a.id }}/approve" hx-target="#approvals" class="approve">Approve once</button>
+  <button hx-post="/approvals/{{ a.id }}/deny" hx-target="#approvals" class="deny">Deny</button>
+</article>
+{% endfor %}

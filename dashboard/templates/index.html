@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<section>
+  <h2>Approval queue</h2>
+  <p class="hint">Approving allows exactly one call with exactly these arguments. No answer means deny.</p>
+  <div id="approvals" hx-get="/partials/approvals" hx-trigger="load, every 2s">Loading…</div>
+</section>
+<section>
+  <h2>Live events</h2>
+  <div id="events" hx-get="/partials/events" hx-trigger="load, every 2s">Loading…</div>
+</section>
+{% endblock %}

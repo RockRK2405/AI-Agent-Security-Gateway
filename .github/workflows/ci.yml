@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+      - name: Install (locked)
+        run: uv sync --locked --extra bench
+      - name: Ruff
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Mypy (strict)
+        run: uv run mypy core gateway dashboard agent bench mock_servers
+      - name: Rego check and tests
+        run: |
+          docker run --rm -v "$PWD/policy:/p:ro" openpolicyagent/opa:1.23.2 check --strict /p
+          docker run --rm -v "$PWD/policy:/p:ro" openpolicyagent/opa:1.23.2 test -v /p
+      - name: Pytest (OPA integration tests use docker)
+        run: uv run pytest -q -rs
+      - name: README results are generated from results/
+        run: uv run python scripts/readme_results.py --check

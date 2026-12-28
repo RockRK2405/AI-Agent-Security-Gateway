@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Sessions</h1>
+<table><thead><tr><th>agent</th><th>session</th><th>taint labels</th><th>started</th></tr></thead><tbody>
+{% for s in sessions %}
+<tr><td>{{ s.agent_id }}</td><td><a href="/sessions/{{ s.session_id | urlencode }}">{{ s.session_id }}</a></td>
+<td>{% for l in s.labels %}<span class="tag taint">{{ l }}</span>{% endfor %}</td><td>{{ s.created_at | ts }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endblock %}
